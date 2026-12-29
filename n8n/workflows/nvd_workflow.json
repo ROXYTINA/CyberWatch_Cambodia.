@@ -1,0 +1,315 @@
+{
+  "id": "nvdcollect000001",
+  "name": "Collect NVD vulnerabilities",
+  "nodes": [
+    {
+      "id": "schedule",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "manual",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "start-run",
+      "name": "Start run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- First run: records published in the last 30 days.\n-- Later runs: records changed since the last run that finished.\n-- A history load also counts as a run: we continue from the date of its files.\n-- The 2-hour overlap catches records that NVD shows a little late.\n-- NVD allows at most 120 days in one request, so a longer gap is caught up over several runs.\nINSERT INTO bronze.runs (date_type, window_start, window_end)\nSELECT date_type, start, least(now(), start + interval '119 days')\nFROM (SELECT CASE WHEN max(window_end) IS NULL THEN 'pub' ELSE 'lastMod' END AS date_type,\n             coalesce(max(window_end) - interval '2 hours', now() - interval '30 days') AS start\n      FROM (SELECT window_end FROM bronze.runs WHERE finished_at IS NOT NULL\n            ORDER BY run_id DESC LIMIT 1) latest) last_run\nRETURNING run_id, date_type, window_start, window_end, 0 AS next_index;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "nvdpostgres00001",
+          "name": "NVD database"
+        }
+      }
+    },
+    {
+      "id": "get-page",
+      "name": "Get page from NVD",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "={{ $('Start run').first().json.date_type }}StartDate",
+              "value": "={{ new Date($('Start run').first().json.window_start).toISOString() }}"
+            },
+            {
+              "name": "={{ $('Start run').first().json.date_type }}EndDate",
+              "value": "={{ new Date($('Start run').first().json.window_end).toISOString() }}"
+            },
+            {
+              "name": "startIndex",
+              "value": "={{ $json.next_index }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "page"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "save-to-bronze",
+      "name": "Save to bronze",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Store each record unchanged. A newer copy replaces the old one.\nWITH page AS (SELECT $1::jsonb AS p),\nsaved AS (\n  INSERT INTO bronze.cve_raw (cve_id, record)\n  SELECT v->'cve'->>'id', v->'cve'\n  FROM page, jsonb_array_elements(p->'vulnerabilities') v\n  ON CONFLICT (cve_id) DO UPDATE SET record = excluded.record, fetched_at = now()\n  RETURNING 1)\nSELECT (p->>'startIndex')::int + (p->>'resultsPerPage')::int AS next_index,\n       (p->>'totalResults')::int AS total,\n       (SELECT count(*) FROM saved) AS saved\nFROM page;",
+        "options": {
+          "queryReplacement": "={{ $json.page }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "nvdpostgres00001",
+          "name": "NVD database"
+        }
+      }
+    },
+    {
+      "id": "more",
+      "name": "More pages?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.next_index }}",
+              "rightValue": "={{ $json.total }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "wait",
+      "name": "Wait 10 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        80
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "webhookId": "nvd-wait-6s"
+    },
+    {
+      "id": "refresh-silver-and-gold",
+      "name": "Refresh silver and gold",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "REFRESH MATERIALIZED VIEW silver.vulnerabilities;\nREFRESH MATERIALIZED VIEW silver.vulnerability_products;\nUPDATE bronze.runs SET finished_at = clock_timestamp(), records = $2::int WHERE run_id = $1::int;",
+        "options": {
+          "queryReplacement": "={{ $('Start run').first().json.run_id }},={{ $json.total }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "nvdpostgres00001",
+          "name": "NVD database"
+        }
+      }
+    },
+    {
+      "id": "estimate",
+      "name": "Estimate severity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "http://model:8000/estimate",
+        "options": {
+          "timeout": 1800000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "Get page from NVD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get page from NVD": {
+      "main": [
+        [
+          {
+            "node": "Save to bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to bronze": {
+      "main": [
+        [
+          {
+            "node": "More pages?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "More pages?": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refresh silver and gold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 seconds": {
+      "main": [
+        [
+          {
+            "node": "Get page from NVD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh silver and gold": {
+      "main": [
+        [
+          {
+            "node": "Estimate severity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

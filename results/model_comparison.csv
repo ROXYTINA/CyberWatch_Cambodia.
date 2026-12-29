@@ -1,0 +1,4 @@
+,accuracy,macro_f1
+Most common answer,0.459,0.157
+Word counting,0.568,0.461
+Fine-tuned DistilBERT,0.602,0.501

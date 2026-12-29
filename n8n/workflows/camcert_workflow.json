@@ -1,0 +1,185 @@
+{
+  "id": "camcertdaily0001",
+  "name": "Collect CamCERT alerts",
+  "nodes": [
+    {
+      "id": "timer",
+      "name": "Every day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "manual",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "get",
+      "name": "Read CamCERT feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "parameters": {
+        "url": "https://feeds.feedburner.com/camcertnationalcertofcambodia",
+        "options": {}
+      }
+    },
+    {
+      "id": "check",
+      "name": "Complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ !!$json.link }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "save",
+      "name": "Save to database",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        200
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Keeps only posts with CVE IDs. Stores title, date, link and CVE IDs, never the text.\nSELECT silver.load_camcert($1::jsonb) AS alerts_in_feed;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($('Read CamCERT feed').all().map(post => ({ title: post.json.title, link: post.json.link, published: post.json.isoDate, text: post.json.content + ' ' + post.json['content:encoded'] }))) }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "nvdpostgres00001",
+          "name": "NVD database"
+        }
+      }
+    },
+    {
+      "id": "stop",
+      "name": "Stop and show the error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "errorMessage": "CamCERT sent an empty feed. Nothing was changed: the old alerts are still in the database."
+      }
+    }
+  ],
+  "connections": {
+    "Every day": {
+      "main": [
+        [
+          {
+            "node": "Read CamCERT feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Read CamCERT feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CamCERT feed": {
+      "main": [
+        [
+          {
+            "node": "Complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete?": {
+      "main": [
+        [
+          {
+            "node": "Save to database",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and show the error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

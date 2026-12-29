@@ -1,0 +1,13 @@
+# Secrets: never upload
+.env
+
+# Too big for GitHub, or easy to download again (see README.md)
+severity_model/
+*.zip
+data/nvd_history/
+backups/
+
+# Made by editors and Python
+.idea/
+.vscode/
+__pycache__/

@@ -1,0 +1,10 @@
+[server]
+address = "0.0.0.0"      # inside the container only; docker-compose.yml opens it to this computer only
+headless = true
+[browser]
+gatherUsageStats = false # send nothing to Streamlit
+[client]
+toolbarMode = "viewer"
+[theme]
+base = "light"           # easier to read on a projector
+primaryColor = "#1b64be"

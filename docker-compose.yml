@@ -1,0 +1,67 @@
+# Runs the database, n8n, our model and the dashboard on this computer only (127.0.0.1 = not visible to the network).
+# The password comes from the .env file, which we never share.
+name: severity-monitor
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nvd
+      POSTGRES_USER: nvd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database:/docker-entrypoint-initdb.d:ro   # these files run once, on first start
+      - ./results:/results:ro                       # AI estimates from Colab
+    healthcheck:
+      test: pg_isready -U nvd -d nvd -h 127.0.0.1
+      interval: 3s
+      retries: 20
+
+  n8n:
+    image: n8nio/n8n:3.7.5
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}   # used once, to import the database login
+      GENERIC_TIMEZONE: Asia/Phnom_Penh
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none   # bronze.runs keeps the history; saves disk space
+    ports: ["127.0.0.1:5678:5678"]
+    volumes:
+      - n8ndata:/home/node/.n8n
+      - ./n8n:/import:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  model:
+    build: ./model
+    environment:                 # psycopg reads these names by itself
+      PGHOST: postgres
+      PGDATABASE: nvd
+      PGUSER: nvd
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./model:/app:ro                       # our code
+      - ./loaders:/loaders:ro                 # small programs that load files into the database
+      - ./data:/data:ro
+      - ./severity_model:/severity_model:ro   # from Colab
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  dashboard:                     # http://localhost:8501
+    build: ./dashboard
+    environment:
+      PGHOST: postgres
+      PGDATABASE: nvd
+      PGUSER: nvd
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      PGOPTIONS: -c default_transaction_read_only=on   # the dashboard can read but not change data
+    ports: ["127.0.0.1:8501:8501"]
+    volumes:
+      - ./dashboard:/app:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  n8ndata:
