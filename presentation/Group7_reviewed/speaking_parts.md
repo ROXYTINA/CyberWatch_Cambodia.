@@ -1,13 +1,13 @@
 # CyberWatch Cambodia • Group 7 rehearsal guide
 
-[PowerPoint](CyberWatch_Cambodia_Group7.pptx) · [Matching PDF](CyberWatch_Cambodia_Group7.pdf) · [Existing backup video](../demo_video.mp4)
+[PowerPoint](CyberWatch_Cambodia_Group7.pptx) · [Slide PDF](CyberWatch_Cambodia_Group7.pdf) · [Printable speaker cards](speaker_cards.pdf) · [Backup video](../demo_video.mp4)
 
 Aim to finish in **12 minutes**, including 2 minutes 30 seconds for the demo. This leaves 3 minutes before the 15-minute limit. Each speaker's time includes their handoff. Use the clock in Presenter View. The slides advance manually.
 
 | Time | Speaker | Slides | Topic |
 |---|---|---|---|
 | 0:00–2:00 | TEK Chansetha | 1–3 | Research question and three sources |
-| 2:00–4:20 | TANG Nakry | 4–6 | Architecture, n8n and PostgreSQL |
+| 2:00–4:20 | TANG Nakry | 4–6 | Project flow, n8n and PostgreSQL |
 | 4:20–6:30 | TAK Toek | 7–9 | Six matches, Office example and unscored records |
 | 6:30–8:50 | SOK Sana | 10–12 | DistilBERT, comparison and limitations |
 | 8:50–12:00 | SRENG Sopheakanha | 13–14 | Live dashboard, AI estimate and conclusion |
@@ -16,7 +16,7 @@ Aim to finish in **12 minutes**, including 2 minutes 30 seconds for the demo. Th
 
 1. Open Docker Desktop 15 minutes early. In the project folder, run `docker compose up -d` and check the services with `docker compose ps`.
 2. Open [the dashboard](http://localhost:8501). Try the English description below once to warm up the model. Reset the filter and return to the top. Keep the description on the clipboard.
-3. Open the PowerPoint in Presenter View. Check the projector, silence notifications, and pre-open the existing captioned video, paused at the beginning.
+3. Open the PowerPoint in Presenter View. Start at 125% browser zoom on the projector. Adjust until the severity, AI estimate and exploitation flag fit together. Silence notifications and pause the captioned video at the beginning.
 4. Rehearse switching between the slides, browser and video. Use the 24 December 2026 snapshot for the analysis and closing. Slide 13 shows 30 December. Read the live totals as they appear, even if they have changed again.
 
 ### Demo text from CVE-2026-97970
@@ -39,7 +39,11 @@ The recording shows the 24 December snapshot and an earlier dashboard layout. Th
 
 If the dashboard is unavailable at the start, say “We recorded the same workflow as a backup.” Play the existing 2 minute 27 second video in place of the live demo. Return to slide 14 as soon as it ends. If the demo fails partway through, use the six rows on slide 13 to explain the KEV filter. The Medium Office example is on slide 8. Skip the full replay and finish with slide 14.
 
-If you are running late, skip the trend and vendor charts. At 14:00, go directly to the conclusion. Keep at least 40 seconds for the closing remarks.
+### Time checks
+
+- At **9:25**, if the filter is still unfinished, skip the charts. Go straight to the unscored list and live estimate.
+- Aim to start the prediction by **10:20** and return to slide 14 by **11:20**.
+- If a delay pushes the clock to **13:30**, stop the demo and close immediately. The conclusion takes about 40 seconds.
 
 ## Slide scripts
 
@@ -47,59 +51,59 @@ If you are running late, skip the trend and vendor charts. At 14:00, go directly
 
 **TEK Chansetha   |   0:00 to 0:20   |   0:20**
 
-Good morning. We’re Group 7. Imagine you manage a university computer lab. You have one maintenance window and a long list of software warnings. How do you choose what to check first? We built CyberWatch Cambodia to help answer that question.
+Imagine you manage a university computer lab. You have one hour for maintenance and a long list of software warnings. What do you check first? We’re Group 7, and that question led us to build CyberWatch Cambodia.
 
 *Presenter cue*
 
-Start the clock. Introduce the team together, without reading the student IDs.
+Start the clock. Pause after the question. Let the audience read the names.
 
 ### Slide 2 — Which vulnerabilities come first?
 
 **TEK Chansetha   |   0:20 to 1:05   |   0:45**
 
-CamCERT is Cambodia’s national computer emergency response team. We looked at seven recent alerts that named specific software vulnerabilities. We counted each vulnerability once, even when more than one alert mentioned it. Each circle represents one of the 36 we found. The 33 solid circles are High or Critical. If we use severity alone, almost everything looks urgent. We wanted a second piece of evidence. Which of these vulnerabilities have attackers already used somewhere in the world?
+CamCERT is Cambodia’s national computer emergency response team. On 24 December, we looked at seven of its alerts and counted 36 distinct software vulnerabilities. Each circle stands for one. The 33 filled circles are High or Critical. If we use severity alone, almost everything looks urgent. Look at the three open circles. Would you leave all three until later? To answer that, we checked which vulnerabilities attackers had already used somewhere in the world.
 
 *Presenter cue*
 
 Point to the three open circles. One of these will return later.
 
-### Slide 3 — Three sources share one CVE ID
+### Slide 3 — Three sources, one CVE ID
 
 **TEK Chansetha   |   1:05 to 2:00   |   0:55**
 
-CamCERT identifies software in Cambodia’s alerts. The National Vulnerability Database, or NVD, supplies descriptions and published severity scores. CISA’s Known Exploited Vulnerabilities catalog, or KEV, records exploitation worldwide. A CVE ID identifies the same vulnerability across all three sources. These sources publish records periodically. They don’t send us a real-time stream of events, so we check for updates on a schedule. We check NVD every six hours to stay within its update limits. We check CamCERT and KEV each morning, using Phnom Penh time. Nakry will show how the records connect.
+We need three sources to answer that question. CamCERT tells us what Cambodia was warned about. The National Vulnerability Database, or NVD, gives us descriptions and published severity scores. CISA’s Known Exploited Vulnerabilities catalog, or KEV, records exploitation worldwide. The same CVE ID identifies a vulnerability across all three sources. They publish updates periodically, so we check on a schedule. We check NVD every six hours and the other two each morning, in Phnom Penh time. Nakry will follow one CVE through the system.
 
 *Presenter cue*
 
 Hand over to TANG Nakry at 2:00.
 
-### Slide 4 — System architecture
+### Slide 4 — From alert to dashboard
 
 **TANG Nakry   |   2:00 to 2:45   |   0:45**
 
-ETL means extract, transform and load. Follow the top row. n8n collects data from three sources and loads it into PostgreSQL. SQL cleans the records and joins them by CVE ID. Streamlit displays the results. Below, n8n asks the model to estimate severity for unscored records after each NVD update. The model saves its estimates in PostgreSQL. Our database fit on one laptop, so n8n and PostgreSQL handled the work without a distributed processing system. Docker Compose starts all four services.
+Imagine a CamCERT alert lists a CVE ID. Follow it across the top. n8n collects the alert and loads it into PostgreSQL. SQL cleans the data and matches that ID to NVD and KEV. Streamlit displays the published severity and the KEV flag side by side. That’s our ETL process, short for extract, transform and load. The lower branch handles missing scores. After an NVD update, n8n asks DistilBERT for estimates and the model saves them separately.
 
 *Presenter cue*
 
-Trace the main flow first, then the AI branch.
+Trace the top row, then the two-way arrow between PostgreSQL and the model. All four services run on one laptop through Docker Compose.
 
-If asked about PySpark, explain this in your own words. n8n schedules API calls, handles retries and requests one page at a time. PostgreSQL cleans and joins the records. Our database was about 840 MB and fit on one laptop, so we had no need to distribute the work across machines with PySpark.
+If asked about PySpark, explain that n8n schedules requests and retries. PostgreSQL handles the joins. The database was about 840 MB and fit on one laptop.
 
 ### Slide 5 — How n8n keeps NVD up to date
 
 **TANG Nakry   |   2:45 to 3:35   |   0:50**
 
-There are three things to follow in this workflow. First, every six hours we request changes since the last successful run. A two-hour overlap helps catch late updates. Second, the loop waits ten seconds between pages until we have all the results. Third, if a CVE appears again, the database keeps the newer version. If a download fails after retries, n8n stops the run and shows the error. The failed download leaves the previous records intact. The next run can catch up.
+Every six hours, n8n asks NVD what changed since our last successful run. We overlap by two hours to catch late updates. Now follow this loop. We fetch a page and save it in Bronze. If there’s another page, we wait ten seconds and repeat. The same ID can appear again, so we keep only the newer version. If a download still fails after retries, n8n shows the error. The next run can catch up from the last successful run.
 
 *Presenter cue*
 
-Point to the three captions below the workflow. Trace the loop above “More pages?” without reading each node or starting a new collection.
+Trace the loop from “Get page from NVD” to “More pages?” and back through the wait step. Use the slide. Leave the scheduled workflow running on its timer.
 
 ### Slide 6 — From raw data to dashboard views
 
 **TANG Nakry   |   3:35 to 4:20   |   0:45**
 
-Bronze keeps the original NVD records so we can repeat the cleaning step. Silver keeps about 230 thousand usable CVEs after we filter out rejected entries and short descriptions. On 24 December, Silver also held 1,867 KEV entries, seven CamCERT alerts and separate AI estimates. One alert can name many CVEs, so a linking table records each alert and CVE pair. The eight Gold views use the CVE ID to combine these records for the dashboard. Toek will show what we found.
+Bronze keeps the original NVD records so we can repeat the cleaning step. Silver keeps one row per usable vulnerability, about 230 thousand in total. On 24 December, Silver also held 1,867 KEV entries, seven CamCERT alerts and separate AI estimates. One alert can mention many CVEs, so a linking table stores each alert and CVE pair. Gold provides eight saved queries for the dashboard. Toek will show what we found when we joined those records by CVE ID.
 
 *Presenter cue*
 
@@ -109,7 +113,7 @@ Point to Silver. The two large record counts describe NVD alone. Hand over to TA
 
 **TAK Toek   |   4:20 to 5:10   |   0:50**
 
-Read the rows by published severity. We have eleven Critical, twenty-two High, three Medium and zero Low. The filled circles now show a different measure. They mark CVE IDs that also appear in the CISA catalog. There are four Critical matches, one High and one Medium. That gives us six vulnerabilities with evidence of exploitation somewhere in the world. We found them by matching records, and all 36 already had published severity scores. We cannot infer that an attack occurred in Cambodia. Let’s look at that single Medium match.
+Remember those three open circles? They’re in the Medium row here. This time a filled circle means the CVE ID also appears in KEV. Four Critical, one High and one Medium add up to six matches. We found them by joining the records. All 36 already had published scores, so we didn’t need AI for this result. KEV covers the world and can’t tell us where an attack happened. Let’s look at that one Medium match.
 
 *Presenter cue*
 
@@ -119,7 +123,7 @@ Point to the filled circle in the Medium row.
 
 **TAK Toek   |   5:10 to 5:52   |   0:42**
 
-Consider this Microsoft Office vulnerability. Its published severity is six point five out of ten. That puts it in the Medium category, below all 33 High and Critical records. A team that checked only those top two levels would skip it. But the same ID appears in KEV. Severity describes the potential impact. KEV gives us evidence of actual use somewhere in the world. A team using affected software has a reason to check this case early.
+Here’s the Microsoft Office case. Its published score is six point five out of ten. That puts it below all 33 High and Critical vulnerabilities. If our lab checked only those two levels, we’d miss this one. Yet its CVE ID appears in KEV. Severity tells us how bad the impact could be. KEV tells us attackers have already used it somewhere. If the lab runs an affected version, we’d check it early.
 
 *Presenter cue*
 
@@ -129,7 +133,7 @@ Pause briefly after showing the score.
 
 **TAK Toek   |   5:52 to 6:30   |   0:38**
 
-So where does AI help? We looked beyond the seven alerts to the worldwide NVD data. Some records contain a description while they are still waiting for a published score. In our saved export, we produced 5,886 estimates for records like these. That number describes our export and may differ from the live database. The estimate gives a reviewer a starting point while the published score is missing. Sana will explain how we trained and tested the model.
+So where does AI help? Beyond those seven alerts, NVD has descriptions that still lack a published score. We used the English text to estimate a severity level for 5,886 such records in our saved export. The dashboard labels each one as an AI estimate and shows confidence so a reviewer can decide what to check. Sana will explain how we tested those estimates.
 
 *Presenter cue*
 
@@ -139,7 +143,7 @@ Hand over to SOK Sana at 6:30.
 
 **SOK Sana   |   6:30 to 7:20   |   0:50**
 
-We started with DistilBERT, a language model pretrained on a large collection of text. We fine-tuned it to classify an English description as Low, Medium, High or Critical. The training examples came from NVD records with published CVSS version three labels. We removed repeated descriptions before splitting the data. We also limited each class to twenty thousand training examples so common labels did not dominate. We trained on older records, used October to check our choices and saved records from November onward for testing. That simulates seeing new descriptions as they arrive.
+We started with DistilBERT, a pretrained language model. We fine-tuned it to read an English description and predict Low, Medium, High or Critical. Our labels came from published CVSS version three scores. We removed repeated descriptions before splitting the data. We trained on records from before October 2026 and capped each class at twenty thousand examples to limit the influence of common labels. We used October for validation and tested on records from November onward. That’s closer to seeing new descriptions as they arrive.
 
 *Presenter cue*
 
@@ -149,17 +153,17 @@ Explain the time split before showing the comparison.
 
 **SOK Sana   |   7:20 to 8:05   |   0:45**
 
-First, a method that always guesses Medium gets almost 46 percent correct. A word-counting model reaches 56.8 percent. DistilBERT reaches 60.2 percent, an improvement of 3.4 percentage points over word counting. Accuracy alone can hide mistakes on rare labels. We also report macro-F1, which calculates an F1 score for each class and averages the four equally. DistilBERT scores highest on that measure as well. The gain is useful, but we still need to know where the model makes mistakes.
+All three methods saw the same test records. The notebook limits that sample to ten thousand. Always guessing Medium gets 45.9 percent right. Word counting reaches 56.8 percent. DistilBERT reaches 60.2 percent, a gain of 3.4 percentage points. Accuracy can hide mistakes on rare labels, so we also compare macro-F1. It gives all four levels equal weight. DistilBERT leads there too, at 0.501. Let’s see which cases it still misses.
 
 *Presenter cue*
 
-Use the two bottom rows to compare the models.
+Point to the two bottom rows. The notebook sets a limit of 10,000. The saved comparison reports the scores without the exact test count. The separate 3,000-record check answers a different question.
 
 ### Slide 12 — The model misses most Low cases
 
 **SOK Sana   |   8:05 to 8:50   |   0:45**
 
-Each bar starts with records that really belong to that level. For every hundred Critical records, the model correctly recognizes about seventy-two. For Low records, it recognizes only twenty. That is the biggest weakness. We show confidence beside every AI estimate, and the dashboard marks anything below fifty percent as uncertain. Even a confident estimate can be wrong. A reviewer still needs to check important cases. Sopheakanha will show how the dashboard keeps published scores, KEV evidence and estimates separate.
+Start with a hundred records that really are Critical. The model gets about seventy-two right. Now start with a hundred Low records. It gets just twenty right. That’s our biggest weakness. The dashboard shows confidence and marks an AI estimate as uncertain below fifty percent. Even a confident estimate can be wrong, so a person should check important cases. Sopheakanha will show where to find the published score, the KEV flag and the AI estimate.
 
 *Presenter cue*
 
@@ -169,28 +173,34 @@ Hand over to SRENG Sopheakanha at 8:50.
 
 **SRENG Sopheakanha   |   8:50 to 11:20   |   2:30**
 
-Our analysis used the 24 December snapshot. On 30 December, we saw eight alerts and 50 CVEs. Six still matched KEV, but the IDs had changed. Let’s check the current dashboard. I’ll switch on “Only those used by attackers” and compare a published severity with the KEV flag on the same row.
+On 30 December, six of 50 CVEs matched KEV. The list changed. All six were Critical. Let’s check today’s dashboard.
 
-The trend chart counts worldwide NVD publications by month. The vendor chart counts new CVEs over the last 30 days. A high count alone cannot tell us whether a vendor’s software is less safe.
+I’ll filter for KEV matches. Here’s the published severity. The KEV flag shows known exploitation worldwide. Since we have a score, the AI column says “Not needed.”
 
-Here are records without published scores. I’ll paste a real description and click “Estimate severity.” The model returns a class and confidence. A person should check the estimate.
+The trend counts worldwide NVD publications by month. The vendor chart counts new CVEs in the last 30 days. A higher count alone can’t tell us whether a product is less safe.
+
+Here are records without a published score. Each AI estimate comes with confidence. I’ll paste a real description and click “Estimate severity.” Let’s read the predicted level and the confidence together.
 
 *Presenter cue*
 
-8:50–9:25  Read the current totals, filter and pick a visible row. The Office example belongs to slide 8.
-9:25–9:55  Show the severity trend and top vendors.
-9:55–10:20  Point out confidence in the unscored list.
-10:20–11:20  Paste this description, read the result and return to slide 14.
+8:50–9:25  Read the live totals. Turn on “Only those used by attackers” and pick a scored row. If none appears, use the first row on slide 13. The Medium Office case belongs to 24 December.
+9:25–9:55  Show the trend and top vendors. If behind, skip these charts.
+9:55–10:20  Point out the confidence column in the unscored list.
+10:20–11:20  Paste the text below, read the actual result and return to slide 14.
 
 In the Linux kernel, the following vulnerability has been resolved: watchdog: msc313e: Avoid division by zero clk_get_rate() could return 0. Avoid a division by zero panic.
 
-If the dashboard fails at the start, play demo_video.mp4 (2:27) from the 24 December snapshot. For a late failure, use the screenshot and move on.
+Below 50% confidence, say “The dashboard marks this estimate as uncertain. A person should check the description before acting.”
+
+For a surprising result, say “The model only sees the description. I’d check the product details and the published assessment when it becomes available.”
+
+If the dashboard fails at the start, play the 2:27 backup from 24 December. If it fails later, use the table on this slide. At 13:30, move straight to the conclusion.
 
 ### Slide 14 — Check the six KEV matches first
 
 **SRENG Sopheakanha   |   11:20 to 12:00   |   0:40**
 
-Returning to our 24 December sample, seven CamCERT alerts named 36 vulnerabilities. Thirty-three were High or Critical. Six appeared in the global KEV catalog, including one Medium case. If your team uses the affected software, start by reviewing those six. Seven alerts are a small sample, and KEV cannot tell us where an attack occurred. When a score is missing, the AI offers a first estimate for a person to check. Thank you. We welcome your questions.
+Back to our computer lab. Which warnings would we check first? On 24 December, seven CamCERT alerts named 36 vulnerabilities. Six matched KEV, including the Medium Office case. We’d check which of those six affect software in our lab and start there. Seven alerts are a small sample, and KEV cannot tell us where an attack occurred. If a score is missing, a person should review the AI estimate. Thank you. What questions do you have?
 
 *Presenter cue*
 
@@ -206,13 +216,13 @@ The three sources publish records that you check from time to time. They do not 
 n8n schedules API calls, handles retries and requests one page at a time. PostgreSQL cleans and joins the records. Our database was about 840 MB and fit on one laptop, so we had no need to distribute the work across machines with PySpark.
 
 **Where is the ETL?**
-Extract: n8n downloads from the three sources. Transform: PostgreSQL cleans the records from bronze to silver. Load: the results are saved in tables, and gold prepares the answers.
+n8n extracts records from three sources and loads them into Bronze. PostgreSQL transforms them into clean Silver tables. Gold views combine those tables for the dashboard.
 
 **Why bronze, silver and gold?**
 Bronze keeps the original data. If our cleaning rule is wrong, we fix it and rebuild without downloading again.
 
 **How do you avoid duplicates?**
-Each record has a key, the CVE ID. If the ID is already there, the database updates the record. We loaded everything twice to check: no duplicates.
+Each vulnerability has a unique CVE ID. We update it only when a newer NVD record arrives. Each alert and CVE pair also has a unique key.
 
 **What happens if a download fails?**
 n8n tries again. If it still fails, it stops and shows the error in red. The old data stays, and the next run starts from the last one that finished.
@@ -220,8 +230,8 @@ n8n tries again. If it still fails, it stops and shows the error in red. The old
 **Did you build the AI yourselves?**
 No. We took an existing model, DistilBERT, and trained it on NVD descriptions. This is fine-tuning.
 
-**Did your AI help with the 36 Cambodian vulnerabilities?**
-No, all 36 already had a published score. The AI is for new records nobody has scored yet. If CamCERT warns about one of those, we can estimate it straight away.
+**Did AI identify the six KEV matches?**
+We matched CVE IDs from CamCERT and KEV. All 36 vulnerabilities already had a published score. The AI is for new records nobody has scored yet. If CamCERT warns about one of those, we can estimate it straight away.
 
 **Who gives the severity scores?**
 Usually the company that makes the product, and sometimes NIST. We use NIST's score if there is one, and the other published score if not.
@@ -229,8 +239,14 @@ Usually the company that makes the product, and sometimes NIST. We use NIST's sc
 **Why DistilBERT?**
 It is a smaller, faster version of BERT. It can answer on a normal laptop without a graphics card.
 
+**How many records did you test on?**
+The notebook samples up to 10,000 distinct descriptions published from November 2026 onward. All three methods use the same sample. The saved results omit the exact count. The 3,000 records were a separate check on errors within one severity level.
+
+**Why are there six KEV matches on both dates?**
+We joined the CVE IDs in each snapshot with KEV. On 24 December, six of 36 matched, including the Medium Office case. On 30 December, six of 50 matched and all six were Critical. The two lists overlap, but their membership changed.
+
 **Is 60% good?**
-It is better than always saying Medium (46%) and counting words (57%), but it is not good enough to decide alone. That is why we show the confidence and call it an estimate. 94% of answers are correct or one level away.
+It is better than always saying Medium (46%) and counting words (57%), but it is not good enough to decide alone. That is why we show the confidence and call it an estimate. In a separate check on 3,000 test records, 94% of answers were correct or one level away.
 
 **Why is it weak on Low?**
 Low is rare, so the model saw fewer examples, and Low and Medium descriptions often look alike. It finds only 20% of Low records.
@@ -242,7 +258,7 @@ A score for each level, then the average of the four. It shows if a model ignore
 No. We trained on older records and tested on newer ones, published from November 2026, as in real life. We also removed repeated descriptions first.
 
 **Is Cambodia being attacked with these 6 vulnerabilities?**
-We cannot say. The KEV list is worldwide. It proves that attackers have used them somewhere, not in Cambodia.
+We cannot say. The KEV list is worldwide. It records use somewhere in the world. It cannot tell us where an attack happened.
 
 **Is CamCERT slow?**
 We do not claim that. In our data, alerts came 2 to 21 days after NVD published the record. But the sample is small, and some alerts are monthly summaries.
